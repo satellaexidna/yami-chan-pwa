@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>YAMI-CHAN</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#b5103a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="YAMI-CHAN">
+<script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/dylanNew/live2d/webgl/Live2D/lib/live2d.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pixi.js@6.5.2/dist/browser/pixi.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pixi-live2d-display/dist/index.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+:root{--bg:#080006;--accent:#b5103a;--accent2:#ff2d6b;--pale:#f0dde8;--glitch:#00ffe0}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--pale);font-family:'Zen Old Mincho',serif}
+
+#bg{
+  position:fixed;inset:0;z-index:0;
+  background-size:cover;background-position:center;background-repeat:no-repeat;
+  opacity:0;transition:opacity 2s ease;
+}
+#bg.visible{opacity:1}
+#bg-overlay{position:fixed;inset:0;z-index:1;background:rgba(0,0,0,0.42);transition:background 2s;pointer-events:none}
+
+#bg-status{
+  position:fixed;bottom:90px;left:50%;transform:translateX(-50%);
+  font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:3px;
+  color:rgba(181,16,58,0.55);text-transform:uppercase;
+  opacity:0;transition:opacity 0.5s;z-index:200;pointer-events:none;
+  white-space:nowrap;
+}
+#bg-status.show{opacity:1}
+
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.05) 3px,rgba(0,0,0,0.05) 4px);pointer-events:none;z-index:1000}
+body::after{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 90% at 50% 50%,transparent 30%,rgba(0,0,0,0.88) 100%);pointer-events:none;z-index:999}
+
+#loading{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;transition:opacity 1.2s}
+#load-kanji{font-size:72px;color:var(--accent);font-weight:900;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:0.08}50%{opacity:0.3}}
+#load-title{font-family:'Share Tech Mono',monospace;font-size:18px;letter-spacing:10px;color:var(--accent)}
+#load-sub{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:4px;color:rgba(240,221,232,0.22)}
+#load-bar-wrap{width:160px;height:1px;background:rgba(240,221,232,0.07)}
+#load-bar{height:100%;width:0%;background:var(--accent);box-shadow:0 0 10px var(--accent);transition:width 0.4s}
+
+#app{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;opacity:0;transition:opacity 1.5s;z-index:2}
+#app.visible{opacity:1}
+#header{position:absolute;top:0;left:0;right:0;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;z-index:50}
+#app-title{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:5px;color:rgba(240,221,232,0.25)}
+#stage-dots{display:flex;gap:5px}
+.dot{width:4px;height:4px;border-radius:50%;background:rgba(240,221,232,0.1);transition:all 1.5s}
+.dot.lit{background:var(--accent);box-shadow:0 0 6px var(--accent)}
+
+#emotion-tag{font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:3px;color:rgba(181,16,58,0.5);text-align:center;padding:2px 0;z-index:20;min-height:14px;opacity:0;transition:opacity 0.8s}
+#emotion-tag.show{opacity:1}
+
+#canvas-wrap{position:relative;width:100%;flex:1;min-height:0;overflow:hidden}
+#live2d{display:block;width:100% !important;height:100% !important}
+#fallback-char{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center}
+#fallback-face{font-size:clamp(60px,15vw,110px);animation:float 3s ease-in-out infinite;line-height:1;transition:all 0.5s}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+
+#cam-video{position:fixed;top:-9999px;left:-9999px;width:320px;height:240px;opacity:0}
+#cam-canvas{display:none;width:320px;height:240px}
+
+#watch-indicator{
+  position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:3px;
+  color:rgba(181,16,58,0.7);text-transform:uppercase;
+  opacity:0;transition:opacity 0.3s;z-index:40;pointer-events:none;
+  display:flex;align-items:center;gap:5px;
+}
+#watch-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent);animation:wdot 0.6s ease-in-out infinite}
+@keyframes wdot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.3;transform:scale(0.6)}}
+#watch-indicator.on{opacity:1}
+
+#static{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:6;transition:opacity 3s;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");mix-blend-mode:screen}
+#eye-bleed{position:absolute;inset:0;pointer-events:none;z-index:7;opacity:0;transition:opacity 3s;background:radial-gradient(ellipse 35% 18% at 34% 33%,rgba(181,16,58,0.16),transparent),radial-gradient(ellipse 35% 18% at 66% 33%,rgba(181,16,58,0.16),transparent)}
+#drips{position:fixed;top:0;left:0;right:0;height:140px;pointer-events:none;z-index:998;opacity:0;transition:opacity 3s}
+.drip{position:absolute;top:0;background:linear-gradient(to bottom,#6b0000,#b5000033,transparent);border-radius:0 0 3px 3px;animation:drip linear infinite}
+@keyframes drip{0%{height:0;opacity:0.9}80%{opacity:0.5}100%{height:130px;opacity:0}}
+
+#dialog-area{width:100%;max-width:520px;padding:0 12px 8px;z-index:20;flex-shrink:0}
+#name-tag{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:4px;color:var(--accent);margin-bottom:4px;display:flex;align-items:center;gap:6px;transition:all 1s}
+#name-tag::before{content:'';display:inline-block;width:12px;height:1px;background:var(--accent);opacity:0.6}
+#dialog-box{background:linear-gradient(135deg,rgba(4,0,3,0.93),rgba(30,0,22,0.82));border:1px solid rgba(181,16,58,0.22);border-radius:2px;max-height:22vh;overflow-y:auto;padding:10px 14px 12px;font-size:13px;line-height:1.75;color:var(--pale);backdrop-filter:blur(14px);box-shadow:0 0 30px rgba(181,16,58,0.07),inset 0 0 20px rgba(0,0,0,0.4);transition:border-color 2s,box-shadow 2s;position:relative;scrollbar-width:none}
+#dialog-box::-webkit-scrollbar{display:none}
+#dialog-box::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(181,16,58,0.35),transparent)}
+#dialog-text{display:block;word-break:break-word}
+.typing::after{content:'▋';animation:blink 0.65s steps(1) infinite;color:var(--accent2);font-size:11px}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+#status{font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:3px;color:rgba(240,221,232,0.15);text-align:center;padding:3px 0 6px;text-transform:uppercase;z-index:20;min-height:18px;flex-shrink:0}
+
+#bottom-fade{position:fixed;bottom:0;left:0;right:0;height:110px;background:linear-gradient(to bottom,transparent,rgba(0,0,0,0.4) 85%);pointer-events:none;z-index:18}
+#controls{display:flex;align-items:center;justify-content:center;gap:20px;padding:0 0 18px;z-index:25;flex-shrink:0}
+#mic-btn{width:56px;height:56px;border-radius:50%;border:1.5px solid rgba(181,16,58,0.6);background:rgba(4,0,3,0.95);box-shadow:0 0 0 6px rgba(0,0,0,0.5);color:var(--pale);font-size:20px;cursor:pointer;position:relative;transition:all 0.25s;box-shadow:0 0 20px rgba(181,16,58,0.12);display:flex;align-items:center;justify-content:center}
+#mic-btn.on{border-color:var(--accent2);box-shadow:0 0 40px rgba(181,16,58,0.45);background:rgba(42,0,32,0.95);transform:scale(1.06)}
+#mic-btn.on::after{content:'';position:absolute;inset:-7px;border-radius:50%;border:1px solid rgba(181,16,58,0.3);animation:ripple 1s ease-out infinite}
+@keyframes ripple{0%{transform:scale(1);opacity:0.8}100%{transform:scale(1.7);opacity:0}}
+
+#cam-btn{
+  width:40px;height:40px;border-radius:50%;
+  border:1px solid rgba(181,16,58,0.22);
+  background:rgba(4,0,3,0.8);color:rgba(240,221,232,0.35);
+  font-size:15px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:all 0.3s;position:relative;
+}
+#cam-btn.on{border-color:rgba(181,16,58,0.55);color:var(--accent);box-shadow:0 0 14px rgba(181,16,58,0.2)}
+#cam-btn .cam-label{
+  position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);
+  font-family:'Share Tech Mono',monospace;font-size:7px;letter-spacing:1px;
+  color:rgba(240,221,232,0.2);white-space:nowrap;
+}
+
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5000;transition:opacity 0.08s}
+#horror-msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:4000;pointer-events:none;opacity:0;font-family:'Share Tech Mono',monospace;font-size:clamp(13px,3.5vw,24px);color:#fff;text-align:center;padding:40px;white-space:pre-line;text-shadow:0 0 25px rgba(181,16,58,0.9);letter-spacing:2px;line-height:1.8;transition:opacity 0.4s}
+
+.emo-happy  {box-shadow:0 0 30px rgba(255,180,50,0.1),inset 0 0 20px rgba(0,0,0,0.4) !important}
+.emo-sad    {box-shadow:0 0 30px rgba(50,100,255,0.1),inset 0 0 20px rgba(0,0,0,0.4) !important}
+.emo-scared {box-shadow:0 0 30px rgba(181,16,58,0.28),inset 0 0 20px rgba(0,0,0,0.4) !important}
+.emo-broken {box-shadow:0 0 50px rgba(181,16,58,0.45),inset 0 0 30px rgba(42,0,32,0.7) !important;animation:shakeBox 0.4s infinite}
+@keyframes shakeBox{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="bg-overlay"></div>
+<div id="bg-status">⌛ генерирую фон...</div>
+<div id="flash"></div>
+<div id="horror-msg"></div>
+<div id="drips"></div>
+<video id="cam-video" autoplay muted playsinline></video>
+<canvas id="cam-canvas" width="320" height="240"></canvas>
+
+<div id="loading">
+  <div id="load-kanji">闇</div>
+  <div id="load-title">YAMI-CHAN</div>
+  <div id="load-sub">инициализация сознания...</div>
+  <div id="load-bar-wrap"><div id="load-bar"></div></div>
+</div>
+
+<div id="bottom-fade"></div>
+<div id="app">
+  <div id="header">
+    <div id="app-title" onclick="resetProgress()" style="cursor:pointer" title="Удерживай 3 сек для сброса">YAMI-CHAN / 闇ちゃん</div>
+    <div id="stage-dots">
+      <div class="dot lit" id="d0"></div>
+      <div class="dot" id="d1"></div>
+      <div class="dot" id="d2"></div>
+      <div class="dot" id="d3"></div>
+      <div class="dot" id="d4"></div>
+    </div>
+  </div>
+
+  <div id="canvas-wrap">
+    <canvas id="live2d"></canvas>
+    <div id="fallback-char"><div id="fallback-face">🌸</div></div>
+    <div id="watch-indicator"><div id="watch-dot"></div>смотрю...</div>
+    <div id="static"></div>
+    <div id="eye-bleed"></div>
+  </div>
+
+  <div id="emotion-tag"></div>
+  <div id="dialog-area">
+    <div id="name-tag">YAMI-CHAN</div>
+    <div id="dialog-box"><span id="dialog-text"></span></div>
+  </div>
+  <div id="status"></div>
+  <div id="controls">
+    <button id="cam-btn" onclick="toggleAutoWatch()">
+      👁️
+      <span class="cam-label">камера</span>
+    </button>
+    <button id="mic-btn" onclick="toggleMic()">🎤</button>
+  </div>
+</div>
+
+<script>
+const GROQ_KEYS = [
+  '',
+  '',
+  '',
+];
+let _groqKeyIdx = 0;
+const GROQ_KEY = ()=>GROQ_KEYS[_groqKeyIdx % GROQ_KEYS.length];
+const GROQ_URL     = 'https://api.groq.com/openai/v1/chat/completions';
+const VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
+const TEXT_MODEL   = 'llama-3.3-70b-versatile';
+const THRESHOLDS   = [0, 5, 11, 18, 26];
+const WATCH_INTERVAL = 14000;
+
+const STAGE_PROMPTS = [
+  'beautiful anime flower meadow, cherry blossoms, warm sunlight, soft pastel colors, Studio Ghibli style',
+  'cozy anime bedroom at twilight, warm lamp light, pink curtains, plush toys, atmospheric',
+  'dark anime school hallway at night, flickering fluorescent light, long shadows, liminal space, unsettling',
+  'horror anime classroom, glowing red eyes in darkness, broken windows, red moonlight, shadows, creepy',
+  'nightmare void, floating eyes everywhere, black and deep red, corrupted space, static noise, horror anime',
+];
+
+const MODELS_L2D = [
+  'https://cdn.jsdelivr.net/gh/guansss/pixi-live2d-display/test/assets/shizuku/shizuku.model.json',
+  'https://cdn.jsdelivr.net/gh/guansss/pixi-live2d-display/test/assets/haru/haru_greeter_t03.model3.json',
+];
+
+const S = {
+  stage:      +(localStorage.getItem('ys')||0),
+  msgs:       +(localStorage.getItem('ym')||0),
+  name:        localStorage.getItem('yn')||null,
+  history:     JSON.parse(localStorage.getItem('yh')||'[]'),
+  emotion:    'normal',
+  listening:   false,
+  speaking:    false,
+  watchOn:     false,
+  camPeeking:  false,
+};
+
+const BACKGROUNDS = {
+  field:   'https://i.imgur.com/y4ILOw0.png',
+  class:   'https://i.imgur.com/pzFE5uq.png',
+  room:    'https://i.imgur.com/1uL63UL.png',
+  beach:   'https://i.imgur.com/mNMz0VU.png',
+  castle:  'https://i.imgur.com/IlmAAzs.png',
+};
+const STAGE_BG = ['field','field','room','class','class'];
+const BG_CHANGE_COOLDOWN = 180000;
+let _lastBgChange = 0;
+let _currentBg = null;
+
+function setBg(name, force=false){
+  const now = Date.now();
+  if(!force && (now - _lastBgChange < BG_CHANGE_COOLDOWN)) return;
+  const url = BACKGROUNDS[name];
+  if(!url || _currentBg===name) return;
+  _currentBg = name;
+  _lastBgChange = now;
+  const el = document.getElementById('bg');
+  el.style.opacity='0';
+  setTimeout(()=>{
+    el.style.backgroundImage=`url("${url}")`;
+    el.classList.add('visible');
+    updateBgOverlay();
+    setTimeout(()=>el.style.opacity='1',50);
+  },400);
+}
+
+function generateBg(hint){
+  if(!hint) return;
+  const h=hint.toLowerCase();
+  if(/field|flower|meadow|поляна|цветы|луг/i.test(h)) setBg('field',true);
+  else if(/class|school|eye|класс|глаза|страш|horror/i.test(h)) setBg('class',true);
+  else if(/room|cozy|bedroom|комнат|уютн/i.test(h)) setBg('room',true);
+  else if(/beach|sea|ocean|пляж|море|песок/i.test(h)) setBg('beach',true);
+  else if(/castle|замок|вечер|загадочн/i.test(h)) setBg('castle',true);
+  else setBg(STAGE_BG[Math.min(S.stage,4)]);
+}
+
+function bgFromStage(s){ setBg(STAGE_BG[Math.min(s,4)], true); }
+
+function updateBgOverlay(){
+  const o=['rgba(0,0,0,0.3)','rgba(0,0,0,0.38)','rgba(0,0,0,0.5)','rgba(5,0,3,0.58)','rgba(8,0,4,0.68)'];
+  document.getElementById('bg-overlay').style.background=o[Math.min(S.stage,4)];
+}
+
+function extractBgTag(text){
+  const m=text.match(/\[bg:([^\]]{3,120})\]/i);
+  if(m){
+    const hint=m[1].trim();
+    generateBg(hint);
+    return text.replace(m[0],'').trim();
+  }
+  return text;
+}
+
+function checkBgRequest(text){
+  const t=text.toLowerCase();
+  if(/смени\s*фон|другой\s*фон|поменяй\s*фон|покажи\s*фон|поставь\s*фон/i.test(t)){
+    const keys=Object.keys(BACKGROUNDS);
+    setBg(keys[Math.floor(Math.random()*keys.length)],true);
+    return true;
+  }
+  return false;
+}
+
+let l2dApp=null,l2dModel=null;
+
+async function initLive2D(){
+  const cv=document.getElementById('live2d');
+  const wrap=document.getElementById('canvas-wrap');
+  const W=wrap.offsetWidth,H=wrap.offsetHeight;
+  cv.width=W; cv.height=H;
+  try{
+    await waitFor(()=>window.PIXI?.live2d?.Live2DModel,9000);
+    l2dApp=new PIXI.Application({view:cv,width:W,height:H,transparent:true,backgroundAlpha:0,antialias:true});
+    for(const url of MODELS_L2D){
+      try{ l2dModel=await PIXI.live2d.Live2DModel.from(url,{autoInteract:false}); break; }
+      catch(e){ l2dModel=null; }
+    }
+    if(!l2dModel) throw new Error('no model');
+    l2dApp.stage.addChild(l2dModel);
+    fitModel(W,H); startIdleTicker();
+  }catch(e){
+    document.getElementById('fallback-char').style.display='flex';
+    document.getElementById('live2d').style.display='none';
+  }
+}
+
+function fitModel(W,H){
+  if(!l2dModel) return;
+  const s=Math.min(W/l2dModel.width,H/l2dModel.height)*0.92;
+  l2dModel.scale.set(s);
+  l2dModel.x=W/2-(l2dModel.width*s)/2;
+  l2dModel.y=H/2-(l2dModel.height*s)/2;
+}
+
+const EMO={
+  normal:{bl:0,   br:0,   eo:1,   es:0,  mf:0,   ax:0, ay:0},
+  happy: {bl:0.8, br:0.8, eo:0.85,es:0.9,mf:1,   ax:3, ay:2},
+  sad:   {bl:-1,  br:-1,  eo:0.6, es:0,  mf:-0.6,ax:-4,ay:-3},
+  scared:{bl:1,   br:1,   eo:1.2, es:0,  mf:-0.3,ax:0, ay:4},
+  broken:{bl:-0.4,br:0.6, eo:0.35,es:0,  mf:-0.9,ax:0, ay:0},
+};
+
+let _emoTimer=null;
+function applyEmotion(emo,dur=7000){
+  S.emotion=emo;
+  clearTimeout(_emoTimer);
+  const labels={normal:'',happy:'радостно',sad:'грустно',scared:'страшно',broken:'сломлена'};
+  const tag=document.getElementById('emotion-tag');
+  tag.textContent=labels[emo]||'';
+  if(emo!=='normal'){ tag.classList.add('show'); _emoTimer=setTimeout(()=>{ tag.classList.remove('show'); S.emotion='normal'; },dur); }
+  else tag.classList.remove('show');
+  const box=document.getElementById('dialog-box');
+  box.classList.remove('emo-happy','emo-sad','emo-scared','emo-broken');
+  if(emo!=='normal') box.classList.add('emo-'+emo);
+  const emojis={normal:'🌸',happy:'😊',sad:'😔',scared:'😨',broken:'👁️'};
+  const face=document.getElementById('fallback-face');
+  if(face) face.textContent=emojis[emo]||'🌸';
+  if(!l2dModel) return;
+  const p=EMO[emo]||EMO.normal;
+  try{
+    const c=l2dModel.internalModel.coreModel;
+    c.setParameterValueById?.('ParamBrowLY',p.bl); c.setParameterValueById?.('ParamBrowRY',p.br);
+    c.setParameterValueById?.('ParamEyeLOpen',p.eo); c.setParameterValueById?.('ParamEyeROpen',p.eo);
+    c.setParameterValueById?.('ParamEyeLSmile',p.es); c.setParameterValueById?.('ParamEyeRSmile',p.es);
+    c.setParameterValueById?.('ParamMouthForm',p.mf);
+  }catch(e){}
+}
+
+let _tick=0;
+function startIdleTicker(){
+  if(!l2dModel||!l2dApp) return;
+  l2dApp.ticker.add(()=>{
+    _tick+=0.012;
+    const t=_tick,p=EMO[S.emotion]||EMO.normal;
+    try{
+      const c=l2dModel.internalModel.coreModel;
+      let ax=p.ax+Math.sin(t*0.6)*6;
+      let ay=p.ay+Math.sin(t*0.4)*3;
+      if(S.emotion==='broken') ax+=Math.sin(t*11)*2.5;
+      c.setParameterValueById?.('ParamAngleX',ax);
+      c.setParameterValueById?.('ParamAngleY',ay);
+      c.setParameterValueById?.('ParamAngleZ',Math.sin(t*0.25)*2);
+    }catch(e){}
+  });
+}
+
+function mouthAnim(on){
+  clearInterval(window._mouth);
+  const emojis={normal:'🌸',happy:'😊',sad:'😔',scared:'😨',broken:'👁️'};
+  const face=document.getElementById('fallback-face');
+  if(!l2dModel){ if(face) face.textContent=on?'😮':emojis[S.emotion]; return; }
+  if(on){
+    let t=0;
+    window._mouth=setInterval(()=>{
+      t+=0.3; const v=Math.abs(Math.sin(t))*0.85;
+      try{ l2dModel.internalModel.coreModel.setParameterValueById?.('ParamMouthOpenY',v); }catch(e){}
+    },50);
+  }else{
+    try{ l2dModel.internalModel.coreModel.setParameterValueById?.('ParamMouthOpenY',0); }catch(e){}
+  }
+}
+
+function waitFor(cond,ms=5000){
+  return new Promise((res,rej)=>{
+    if(cond()){res();return;}
+    const t0=Date.now();
+    const iv=setInterval(()=>{
+      if(cond()){clearInterval(iv);res();}
+      else if(Date.now()-t0>ms){clearInterval(iv);rej();}
+    },100);
+  });
+}
+
+async function toggleAutoWatch(){
+  getAudioCtx();
+  const btn=document.getElementById('cam-btn');
+  if(S.watchOn){
+    S.watchOn=false; clearInterval(_watchInterval);
+    btn.classList.remove('on'); btn.querySelector('.cam-label').textContent='камера';
+  }else{
+    try{
+      const test=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+      test.getTracks().forEach(t=>t.stop());
+      S.watchOn=true; btn.classList.add('on'); btn.querySelector('.cam-label').textContent='наблюдает';
+      setTimeout(doAutoWatch,5000); clearInterval(_watchInterval); _watchInterval=setInterval(doAutoWatch,WATCH_INTERVAL);
+    }catch(e){ setStatus('нет доступа к камере'); setTimeout(()=>setStatus(''),2000); }
+  }
+}
+
+async function peekCamera(){
+  if(S.camPeeking) return null;
+  S.camPeeking=true;
+  let stream=null;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:320},height:{ideal:240}},audio:false});
+    const video=document.getElementById('cam-video');
+    video.srcObject=stream;
+    await new Promise(r=>{ if(video.readyState>=2){ r(); return; } video.onloadeddata=r; setTimeout(r,2500); });
+    await sleep(400);
+    const canvas=document.getElementById('cam-canvas');
+    const ctx=canvas.getContext('2d');
+    ctx.save(); ctx.scale(-1,1); ctx.drawImage(video,-canvas.width,0,canvas.width,canvas.height); ctx.restore();
+    return canvas.toDataURL('image/jpeg',0.5).split(',')[1];
+  }catch(e){ return null; }finally{
+    if(stream) stream.getTracks().forEach(t=>t.stop());
+    video.srcObject=null; S.camPeeking=false;
+  }
+}
+
+async function doAutoWatch(){
+  if(!S.watchOn||S.speaking||S.listening||S.camPeeking) return;
+  const ind=document.getElementById('watch-indicator');
+  ind.classList.add('on');
+  const frame=await peekCamera();
+  ind.classList.remove('on');
+  if(!frame||S.speaking||S.listening) return;
+  try{
+    const res=await fetch(GROQ_URL,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${GROQ_KEY()}`},
+      body:JSON.stringify({
+        model:VISION_MODEL,max_tokens:100,temperature:S.stage>=3?0.95:0.85,
+        messages:[
+          {role:'system',content:'Ты — Ями-чан. Отреагируй на увиденное через камеру. Без ремарок, без тильд.'},
+          {role:'user',content:[{type:'text',text:'Взгляни и скажи что-то.'},{type:'image_url',image_url:{url:`data:image/jpeg;base64,${frame}`}}]},
+        ],
+      }),
+    });
+    const d=await res.json();
+    let reply=(d.choices?.[0]?.message?.content||'').trim();
+    if(!reply||reply.length<4) return;
+    showDialog(reply,true); speak(reply,detectEmotion(reply));
+  }catch(e){}
+}
+
+const SPEECHIFY_KEYS=[
+  'LJSRsHiDV8e3MSGD4xkOJQ-l3GWbyLXKMmpBkmSr39c=',
+  'BJK29lfboz9qkasOvptDcKmGmSEsZfAHEXlkV5D6E08=',
+  'bzzsMsi2B1RBzsmxyy3FhKfodd0nhrMklJIk6uCzfOE=',
+];
+
+function speak(text,emo,cb){
+  applyEmotion(emo);
+  const clean=text.replace(/\*[^*]*\*/g,'').replace(/\[[^\]]*\]/g,'').replace(/~/g,'').trim();
+  if(!clean){ cb?.(); return; }
+  let pitch=6, rate=100;
+  if(emo==='happy')        {pitch=12; rate=108;}
+  else if(emo==='sad')     {pitch=2;  rate=88;}
+  else if(emo==='scared')  {pitch=8;  rate=95;}
+  else if(emo==='broken')  {pitch=-5; rate=72;}
+  else if(S.stage>=3)      {pitch=2;  rate=82;}
+  speakSpeechify(clean, pitch, rate, cb);
+}
+
+let _audioCtx = null;
+function getAudioCtx(){
+  if(!_audioCtx) _audioCtx = new(window.AudioContext||window.webkitAudioContext)();
+  if(_audioCtx.state==='suspended') _audioCtx.resume();
+  return _audioCtx;
+}
+
+// УЛУЧШЕННАЯ ИСПРАВЛЕННАЯ ФУНКЦИЯ С УМНЫМ КАСКАДНЫМ ВЫБОРОМ ГОЛОСА SOFIA
+async function speakSpeechify(text, pitch, rate, cb) {
+  const cleanText = text.replace(/[^а-яА-ЯёЁa-zA-Z0-9\s.,!?'"-]/g, '').trim();
+  if (!cleanText) { if(cb) cb(); return; }
+
+  // Создаем последовательность попыток для каждого ключа
+  const configs = [
+    { voice_id: 'sofia', model: 'simba-multilingual' }, // Шаг 1: Sofia на новой модели
+    { voice_id: 'sofia' },                               // Шаг 2: Sofia без явной модели (дефолтный движок)
+    { voice_id: 'kristy', model: 'simba-multilingual' } // Шаг 3: Аварийный откат на рабочий Kristy
+  ];
+
+  for (let i = 0; i < SPEECHIFY_KEYS.length; i++) {
+    const key = SPEECHIFY_KEYS[i];
+    
+    for (const config of configs) {
+      try {
+        const res = await fetch('https://api.speechify.ai/v1/audio/speech', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${key}`,
+          },
+          body: JSON.stringify({
+            input: cleanText,
+            audio_format: 'mp3',
+            ...config
+          }),
+        });
+
+        if (!res.ok) {
+          const err = await res.text().catch(() => '');
+          console.warn(`Конфиг отклонен (${config.voice_id}):`, err);
+          continue; // Переходим к следующему конфигу в массиве
+        }
+
+        const contentType = res.headers.get('content-type') || '';
+        let arrayBuf;
+        if (contentType.includes('application/json')) {
+          const json = await res.json();
+          const b64 = json.audio_data || json.audioData;
+          if (!b64) continue;
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+          arrayBuf = bytes.buffer;
+        } else {
+          arrayBuf = await res.arrayBuffer();
+        }
+
+        const ctx = getAudioCtx();
+        const decoded = await ctx.decodeAudioData(arrayBuf);
+        const source = ctx.createBufferSource();
+        source.buffer = decoded;
+        source.playbackRate.value = rate / 100;
+        source.connect(ctx.destination);
+        S.speaking = true; mouthAnim(true);
+        source.onended = () => { S.speaking = false; mouthAnim(false); if(cb) cb(); };
+        source.start(0);
+        return; // Если успешно воспроизвели звук, полностью выходим из функции
+      } catch (e) { 
+        console.warn(`Сбой сети для конфига (${config.voice_id}):`, e.message); 
+      }
+    }
+  }
+  fallbackSpeak(text, cb);
+}
+
+function fallbackSpeak(text,cb){
+  if(!window.speechSynthesis){ cb?.(); return; }
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='ru-RU'; u.rate=0.95; u.pitch=1.2;
+  const vs=window.speechSynthesis.getVoices();
+  const v=vs.find(x=>x.lang.startsWith('ru'))||vs[0];
+  if(v) u.voice=v;
+  u.onstart=()=>{ S.speaking=true; mouthAnim(true); };
+  u.onend=()=>{ S.speaking=false; mouthAnim(false); cb?.(); };
+  u.onerror=()=>{ S.speaking=false; mouthAnim(false); cb?.(); };
+  window.speechSynthesis.speak(u);
+}
+
+let recog=null;
+function initRecog(){
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R){ setStatus('нет поддержки микрофона'); return false; }
+  recog=new R(); recog.lang='ru-RU'; recog.interimResults=false; recog.maxAlternatives=1;
+  recog.onresult=e=>{ stopListen(); handleInput(e.results[0][0].transcript); };
+  recog.onerror=()=>stopListen();
+  recog.onend=()=>{ if(S.listening) stopListen(); };
+  return true;
+}
+function toggleMic(){ if(S.speaking) return; S.listening?stopListen():startListen(); }
+function startListen(){
+  if(!recog&&!initRecog()) return;
+  getAudioCtx();
+  try{ recog.start(); S.listening=true; document.getElementById('mic-btn').classList.add('on'); document.getElementById('mic-btn').textContent='⏺'; setStatus('слушаю...'); }catch(e){}
+}
+function stopListen(){
+  try{ recog?.stop(); }catch(e){}
+  S.listening=false; document.getElementById('mic-btn').classList.remove('on'); document.getElementById('mic-btn').textContent='🎤'; setStatus('');
+}
+
+function cleanResponse(text){
+  return text.replace(/~/g,'').replace(/\*[^*]{0,80}\*/g,'').replace(/\s{2,}/g,' ').trim();
+}
+function detectEmotion(text){
+  if(S.stage>=4) return 'broken';
+  if(/страшно|боюсь|ужас|жутко|пугает/i.test(text)) return 'scared';
+  if(/грустно|грусть|плохо|скучно|одиноко/i.test(text)) return 'sad';
+  if(/рада|здорово|отлично|помогу|хорошо|привет/i.test(text)) return 'happy';
+  return 'normal';
+}
+
+async function handleInput(text){
+  setStatus('думаю...'); showDialog('...',false);
+  S.history.push({role:'user',content:text});
+  const raw=await callGroq(text);
+  const reply=cleanResponse(extractBgTag(raw));
+  showDialog(reply,true); speak(reply,detectEmotion(reply));
+  setStatus('');
+}
+
+async function callGroq(userText){
+  try{
+    const res=await fetch(GROQ_URL,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${GROQ_KEY()}`},
+      body:JSON.stringify({
+        model:TEXT_MODEL,max_tokens:160,temperature:0.8,
+        messages:[{role:'system',content:'Ты — Ями-чан. Говори без символов ~ и без ремарок *.*.'},{role:'user',content:userText}],
+      }),
+    });
+    const d=await res.json();
+    return d.choices?.[0]?.message?.content?.trim()||"Привет...";
+  }catch(e){ return "Я не слышу тебя..."; }
+}
+
+function showDialog(text,tw=true){
+  const el=document.getElementById('dialog-text');
+  if(!tw){ el.textContent=text; return; }
+  el.textContent=''; el.classList.add('typing');
+  const chars=[...text]; let i=0;
+  const _tt=setInterval(()=>{
+    if(i<chars.length) el.textContent+=chars[i++];
+    else{ clearInterval(_tt); el.classList.remove('typing'); }
+  },26);
+}
+
+function setStatus(t){ document.getElementById('status').textContent=t; }
+function setLoad(p){ document.getElementById('load-bar').style.width=p+'%'; }
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function resetProgress(){
+  if(confirm('Сбросить прогресс?')){ localStorage.clear(); location.reload(); }
+}
+
+async function init(){
+  setLoad(30); await initLive2D(); setLoad(100);
+  document.getElementById('loading').style.opacity='0';
+  setTimeout(()=>document.getElementById('loading').style.display='none',1100);
+  document.getElementById('app').classList.add('visible');
+  bgFromStage(S.stage);
+}
+window.addEventListener('load',init);
+
+// PWA Service Worker Registration
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(reg => console.log('Service Worker registered'))
+      .catch(err => console.log('Service Worker registration failed:', err));
+  });
+}
+</script>
+</body>
+</html>

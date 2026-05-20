@@ -1,0 +1,13 @@
+{
+  "name": "yami-chan-pwa",
+  "version": "1.0.0",
+  "description": "YAMI-CHAN Interactive Live2D PWA",
+  "main": "index.html",
+  "scripts": {
+    "dev": "npx http-server -p 3000 -c-1",
+    "build": "echo 'Static PWA - no build needed'"
+  },
+  "keywords": ["pwa", "live2d", "interactive"],
+  "author": "",
+  "license": "MIT"
+}
