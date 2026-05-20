@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>YAMI-CHAN APK Generator</title>
+    <style>
+        body { font-family: Arial; margin: 40px; background: #080006; color: #f0dde8; }
+        .container { max-width: 600px; margin: 0 auto; }
+        h1 { color: #b5103a; }
+        .step { background: rgba(181,16,58,0.1); padding: 15px; margin: 15px 0; border-left: 3px solid #b5103a; }
+        code { background: #1a0010; padding: 2px 6px; border-radius: 3px; }
+        a { color: #ff2d6b; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎌 YAMI-CHAN APK Generator</h1>
+        
+        <p>Твой YAMI-CHAN PWA готов к преобразованию в APK!</p>
+        
+        <h2>Способ 1: Через Bubblewrap (Рекомендуется)</h2>
+        <div class="step">
+            <p><strong>Шаг 1:</strong> Установи Bubblewrap</p>
+            <code>npm install -g @bubblewrap/cli</code>
+        </div>
+        
+        <div class="step">
+            <p><strong>Шаг 2:</strong> Инициализируй проект</p>
+            <code>bubblewrap init --manifest https://твой-сайт.com/manifest.json</code>
+        </div>
+        
+        <div class="step">
+            <p><strong>Шаг 3:</strong> Сгенерируй APK</p>
+            <code>bubblewrap build</code>
+        </div>
+        
+        <h2>Способ 2: Через Android Studio</h2>
+        <div class="step">
+            <ol>
+                <li>Скачай Android Studio</li>
+                <li>Создай новый проект</li>
+                <li>Используй WebView для загрузки твоего PWA</li>
+                <li>Build → Generate Signed Bundle/APK</li>
+            </ol>
+        </div>
+        
+        <h2>Способ 3: Через PWA Builder</h2>
+        <div class="step">
+            <p>Перейди на <a href="https://www.pwabuilder.com" target="_blank">PWA Builder</a></p>
+            <ol>
+                <li>Введи URL твоего PWA</li>
+                <li>Скачай готовый APK</li>
+            </ol>
+        </div>
+        
+        <h2>Способ 4: Через Cordova</h2>
+        <div class="step">
+            <code>cordova create yami-app com.yami.chan YamiChan</code><br>
+            <code>cd yami-app</code><br>
+            <code>cordova platform add android</code><br>
+            <code>cordova build android --release</code>
+        </div>
+    </div>
+</body>
+</html>

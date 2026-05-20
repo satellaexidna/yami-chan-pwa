@@ -182,13 +182,22 @@ body::after{content:'';position:fixed;inset:0;background:radial-gradient(ellipse
 </div>
 
 <script>
+// API keys should be set as environment variables
+// For Vercel: Settings → Environment Variables
+// For local development: Create .env.local file
 const GROQ_KEYS = [
-  '',
-  '',
-  '',
-];
+  window.GROQ_KEY_1 || '',
+  window.GROQ_KEY_2 || '',
+  window.GROQ_KEY_3 || '',
+].filter(k => k);
 let _groqKeyIdx = 0;
-const GROQ_KEY = ()=>GROQ_KEYS[_groqKeyIdx % GROQ_KEYS.length];
+const GROQ_KEY = ()=>{
+  if(!GROQ_KEYS.length) {
+    console.warn('No Groq API keys configured. Please set GROQ_KEY_1, GROQ_KEY_2, GROQ_KEY_3 in environment variables.');
+    return '';
+  }
+  return GROQ_KEYS[_groqKeyIdx % GROQ_KEYS.length];
+};
 const GROQ_URL     = 'https://api.groq.com/openai/v1/chat/completions';
 const VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
 const TEXT_MODEL   = 'llama-3.3-70b-versatile';
